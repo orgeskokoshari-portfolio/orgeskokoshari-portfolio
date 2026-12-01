@@ -47,7 +47,8 @@ const reel = defineCollection({
     vimeoUrl: z.string(),
     loop: z.string(),
     poster: z.string(),
-    tagline: z.string().optional()
+    tagline: z.string().optional(),
+    services: z.array(z.string()).optional()
   })
 });
 

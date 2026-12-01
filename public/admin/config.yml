@@ -124,3 +124,8 @@ collections:
             hint: '3-6 second silent MP4 that plays behind your name.'
           - { name: poster, label: Poster frame, widget: image, hint: 'The most-seen image on your site. Choose it deliberately.' }
           - { name: tagline, label: Tagline, widget: string }
+          - name: services
+            label: Services (typed box on homepage)
+            widget: list
+            required: false
+            hint: 'Short lines, one per service. They type out one after another in the hero.'

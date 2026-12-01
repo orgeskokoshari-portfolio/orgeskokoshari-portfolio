@@ -18,11 +18,12 @@ const about = aboutEntry.data;
 const REEL_LOOP = reel.loop;
 const REEL_FULL = reel.vimeoUrl;
 const REEL_POSTER = reel.poster;
+const SERVICES = (reel.services ?? []).filter(Boolean);
 ---
 <Base title="Orges Kokoshari — 3D / VFX">
-  <Header transparent />
+  <Header transparent services={SERVICES} />
 
-  <div class="hero" id="hero">
+  <div class="hero" id="hero" data-idle={REEL_LOOP}>
     <img class="hp" src={REEL_POSTER} alt="" />
     <div class="gaze" id="gaze">
       <video class="gz on" id="gzA" muted loop playsinline preload="auto" poster={REEL_POSTER}>
@@ -130,16 +131,20 @@ new IntersectionObserver(
   { rootMargin: '-90% 0px 0px 0px' }
 ).observe(hero);
 
-const IDLE_SRC = '/media/site/idle.mp4';
+// Web-weight gaze clips (~0.45 MB each, keyframe every 10 frames for instant seeks).
+// Originals stay in /media/site/ untouched.
+const G = '/media/site/gaze/';
+const IDLE_SRC = hero.dataset.idle || G + 'idle.mp4';
+// Order = download priority: horizontal first (most common mouse paths), then vertical, then diagonals.
 const GAZE: Record<string, { src: string; glance: number }> = {
-  right:       { src: '/media/site/right.mp4',       glance: 50 },
-  left:        { src: '/media/site/left.mp4',        glance: 50 },
-  up:          { src: '/media/site/up.mp4',          glance: 50 },
-  down:        { src: '/media/site/down.mp4',        glance: 50 },
-  up_left:     { src: '/media/site/up_left.mp4',     glance: 60 },
-  up_right:    { src: '/media/site/up_right.mp4',    glance: 57 },
-  down_left:   { src: '/media/site/down_left.mp4',   glance: 46 },
-  down_right:  { src: '/media/site/down_right.mp4',  glance: 70 }
+  left:        { src: G + 'left.mp4',        glance: 50 },
+  right:       { src: G + 'right.mp4',       glance: 50 },
+  up:          { src: G + 'up.mp4',          glance: 50 },
+  down:        { src: G + 'down.mp4',        glance: 50 },
+  up_left:     { src: G + 'up_left.mp4',     glance: 60 },
+  up_right:    { src: G + 'up_right.mp4',    glance: 57 },
+  down_left:   { src: G + 'down_left.mp4',   glance: 46 },
+  down_right:  { src: G + 'down_right.mp4',  glance: 70 }
 };
 
 let active: HTMLVideoElement = gzA;
@@ -162,6 +167,7 @@ function warmAll() {
     let s: string | undefined;
     while ((s = queue.shift())) await warm(s);
   };
+  worker();
   worker();
   worker();
 }
@@ -191,9 +197,11 @@ function playFrom(video: HTMLVideoElement, src: string, startTime: number, loop:
       video.load();
       video.addEventListener('loadedmetadata', seek, { once: true });
     };
-    // a clip already downloading is awaited rather than fetched twice; an unstarted one starts now
-    if (blobUrls[src]) load();
-    else warm(src).then(load);
+    // Never block on a download: if the clip isn't cached in memory yet, stream it straight from
+    // the server (faststart MP4s start playing within a few KB). Background warming continues,
+    // so the next glance in that direction comes from memory.
+    load();
+    warm(src);
   }
 }
 
@@ -239,12 +247,10 @@ if (!reduce && matchMedia('(hover: hover)').matches) {
   });
   document.addEventListener('mouseleave', () => showZone('rest'));
 
+  // Start fetching every gaze clip the moment the page opens (~4 MB total), in parallel with the
+  // idle loop — no waiting for the hero to start playing first.
   const saveData = (navigator as unknown as { connection?: { saveData?: boolean } }).connection?.saveData;
-  if (!saveData) {
-    if (!gzA.paused && gzA.readyState >= 3) warmAll();
-    else gzA.addEventListener('playing', warmAll, { once: true });
-    setTimeout(warmAll, 3000);
-  }
+  if (!saveData) warmAll();
 }
 
 document.addEventListener('videooverlay:open', (e) => {

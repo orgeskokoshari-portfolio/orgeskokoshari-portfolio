@@ -1,8 +1,21 @@
 ---
-const { transparent = false } = Astro.props;
+// `services` (homepage only): while the hero is on screen, a typed services box replaces the
+// name in the top-left. Once the header turns solid on scroll, the name / home link returns.
+const { transparent = false, services = [] } = Astro.props as { transparent?: boolean; services?: string[] };
+const hasSvc = services.length > 0;
+const svcW = Math.max(0, ...services.map((s) => s.length));
 ---
-<header id="hdr" class={transparent ? '' : 'solid'}>
-  <a href="/"><b>Orges Kokoshari</b></a>
+<header id="hdr" class:list={[{ solid: !transparent, 'has-svc': hasSvc }]}>
+  <div class="hl">
+    <a href="/" class="brand"><b>Orges Kokoshari</b></a>
+    {hasSvc && (
+      <div class="hsvc" style={`--svc-n:${svcW}`}>
+        <span class="hsvc-k" aria-hidden="true">Services</span>
+        <span class="hsvc-t" id="svcT" aria-hidden="true" data-lines={JSON.stringify(services)}>{services[0]}</span><span class="hsvc-c" aria-hidden="true"></span>
+        <ul class="sr">{services.map((s) => <li>{s}</li>)}</ul>
+      </div>
+    )}
+  </div>
   <nav>
     <a href="/work/">Work</a>
     <a href="/about/">About</a>
@@ -22,4 +35,65 @@ nav{display:flex;gap:24px}
 nav a{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);transition:color .2s}
 nav a:hover{color:var(--milk)}
 @media(max-width:520px){nav a:nth-child(2),nav a:nth-child(3){display:none}}
+
+/* left slot: name and services box stacked in the same spot, crossfading */
+.hl{display:grid;align-items:center}
+.hl > *{grid-area:1/1;transition:opacity .45s ease,visibility .45s}
+/* --svc-nudge moves the box down from dead-centre; raise/lower in px to taste */
+.hsvc{--svc-nudge:9.4px;transform:translateY(var(--svc-nudge));display:inline-flex;align-items:center;gap:10px;padding:4px 12px;
+  border:1px solid rgba(230,231,226,.28);background:rgba(0,0,0,.28);backdrop-filter:blur(6px);
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--milk);
+  visibility:hidden;opacity:0}
+.hsvc-k{color:var(--dimmer);padding-right:10px;border-right:1px solid var(--line);flex:none}
+.hsvc-t{display:inline-block;min-width:calc(var(--svc-n) * (1ch + .12em));white-space:nowrap}
+.hsvc-c{width:.6em;height:1.2em;background:var(--milk);margin-left:-7px;flex:none;animation:hblink 1s steps(1) infinite}
+@keyframes hblink{50%{opacity:0}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;margin:0;padding:0}
+
+/* homepage, while near the top: show services, hide name (on-hero is set by the script below) */
+header.has-svc.on-hero .hsvc{visibility:visible;opacity:1}
+header.has-svc.on-hero .brand{visibility:hidden;opacity:0}
+
+/* narrow screens: not enough room beside the nav, keep the name */
+@media(max-width:900px){
+  header.has-svc .hsvc{display:none}
+  header.has-svc.on-hero .brand{visibility:visible;opacity:1}
+}
+@media(prefers-reduced-motion:reduce){.hsvc-c{display:none}}
 </style>
+
+<script>
+const t = document.getElementById('svcT');
+if (t) {
+  // services box shows while the page is near the top; the name returns once you've
+  // scrolled about a quarter of the screen
+  const hdr = document.getElementById('hdr')!;
+  const onScroll = () => hdr.classList.toggle('on-hero', window.scrollY < window.innerHeight * 0.25);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
+  onScroll();
+
+  const lines: string[] = JSON.parse(t.dataset.lines || '[]');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const TYPE = 48, ERASE = 22, HOLD = 2400, GAP = 420;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  let i = 0;
+  if (reduce) {
+    if (lines.length > 1) setInterval(() => { i = (i + 1) % lines.length; t.textContent = lines[i]; }, 3500);
+  } else if (lines.length) {
+    (async () => {
+      t.textContent = '';
+      await wait(700);
+      for (;;) {
+        const line = lines[i];
+        for (let n = 1; n <= line.length; n++) { t.textContent = line.slice(0, n); await wait(TYPE + Math.random() * 28); }
+        await wait(HOLD);
+        if (lines.length === 1) break;
+        for (let n = line.length - 1; n >= 0; n--) { t.textContent = line.slice(0, n); await wait(ERASE); }
+        await wait(GAP);
+        i = (i + 1) % lines.length;
+      }
+    })();
+  }
+}
+</script>
