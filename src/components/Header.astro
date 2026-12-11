@@ -17,6 +17,7 @@ const svcW = Math.max(0, ...services.map((s) => s.length));
     )}
   </div>
   <nav>
+    <a href="/featured/">Featured</a>
     <a href="/work/">Work</a>
     <a href="/about/">About</a>
     <a href="/about/#credits">Credits</a>
@@ -34,7 +35,8 @@ header b{font-family:var(--display);font-variation-settings:"wdth" 112,"wght" 70
 nav{display:flex;gap:24px}
 nav a{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);transition:color .2s}
 nav a:hover{color:var(--milk)}
-@media(max-width:520px){nav a:nth-child(2),nav a:nth-child(3){display:none}}
+@media(max-width:640px){nav a:nth-child(3),nav a:nth-child(4){display:none}}
+header b{white-space:nowrap}
 
 /* left slot: name and services box stacked in the same spot, crossfading */
 .hl{display:grid;align-items:center}

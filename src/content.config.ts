@@ -19,6 +19,7 @@ const projects = defineCollection({
     client: z.string().optional(),
     order: z.number().default(50),
     featured: z.boolean().default(false),
+    showcase: z.boolean().default(false),
     draft: z.boolean().default(false),
     thumb: z.string(),
     previewLoop: z.string().optional(),
